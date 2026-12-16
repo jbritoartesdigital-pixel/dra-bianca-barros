@@ -1,7 +1,7 @@
 name: Testar reservas sem publicação
 on:
-  push:
-    branches: [agendamento-publico]
+  pull_request:
+    branches: [main]
 permissions:
   contents: read
 jobs:
