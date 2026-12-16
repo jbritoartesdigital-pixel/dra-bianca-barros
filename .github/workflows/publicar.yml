@@ -2,6 +2,11 @@ name: Publicar site Dra. Bianca Barros
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'public/**'
+      - '.github/workflows/publicar.yml'
 
 permissions:
   contents: read
