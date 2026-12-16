@@ -48,7 +48,9 @@ jobs:
               const d=await r.json();
               const probe=await fetch('https://agenda.libriconvites.com.br/api/public-booking/status',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({code:'INVALID',token:'invalid'}),signal:AbortSignal.timeout(10000)});
               const result=await probe.json();
-              if(r.headers.get('access-control-allow-origin')===origin&&r.status===200&&Array.isArray(d.modes)&&probe.status===404&&result.error==='Reserva indisponível.'){
+              const paymentProbe=await fetch('https://agenda.libriconvites.com.br/api/public-booking/payment',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({code:'INVALID',token:'invalid',payment_method:'card'}),signal:AbortSignal.timeout(10000)});
+              const paymentResult=await paymentProbe.json();
+              if(r.headers.get('access-control-allow-origin')===origin&&r.status===200&&Array.isArray(d.modes)&&probe.status===404&&result.error==='Reserva indisponível.'&&paymentProbe.status===404&&paymentResult.error==='Reserva indisponível.'){
                 console.log('API de agendamento e status de pagamento compatíveis.');
                 process.exit(0);
               }
