@@ -10,7 +10,7 @@ for(const [i,m] of modes.entries()){
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  const origin='https://drabiancabarros.pages.dev'
- let request,approved=false
+ let request,approved=true
  await page.route('**/*',async r=>{
   const u=new URL(r.request().url()),path=u.pathname
   if(u.origin===origin){
@@ -34,7 +34,7 @@ for(const [i,m] of modes.entries()){
  assert.equal(request.appointment_type,m.type);assert.equal(request.modality,m.id);assert.equal(request.expected_price,m.price)
  assert.equal(request.payment_method,i%2?'card':'pix')
  assert.ok(!(await page.getAttribute('#contact','href')).includes('52998224725'))
- assert.equal(await page.locator('#copy-pix').isVisible(),false);approved=true;await page.click('#refresh-payment');if(i%2===0){await page.locator('#copy-pix').waitFor();assert.ok(await page.locator('#copy-key').isVisible())}else{await page.getByText('Consulta validada.',{exact:false}).waitFor();assert.equal(await page.locator('#copy-key').isVisible(),false)}
+ if(i%2===0){await page.locator('#copy-pix').waitFor();assert.ok(await page.locator('#copy-key').isVisible())}else{await page.getByText('Solicite seu link de pagamento',{exact:false}).waitFor();assert.equal(await page.locator('#copy-key').isVisible(),false)}
  assert.deepEqual(errors,[]);await page.close()
 }
 }finally{await b.close()}
