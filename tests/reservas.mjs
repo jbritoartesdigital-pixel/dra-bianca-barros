@@ -1,0 +1,39 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+const b=await chromium.launch({channel:'chrome'})
+const modes=['first','followup'].flatMap((type,i)=>['online','in_person'].map((id,k)=>({type,id,price:300-100*i+50*k})))
+try{
+for(const [i,m] of modes.entries()){
+ const page=await b.newPage({viewport:{width:[320,390,430,1280][i],height:844}})
+ page.setDefaultTimeout(6000)
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ const origin='https://drabiancabarros.pages.dev'
+ let request
+ await page.route('**/*',async r=>{
+  const u=new URL(r.request().url()),path=u.pathname
+  if(u.origin===origin){
+   if(!['/agendar/','/agendar/style.css','/agendar/app.js','/preview-hd.png'].includes(path))return r.abort()
+   return r.fulfill({path:'public'+path+(path.endsWith('/')?'index.html':'')})
+  }
+  if(u.origin!=='https://agenda.libriconvites.com.br'||!path.startsWith('/api/public-booking/'))return r.abort()
+  const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'}
+  if(r.request().method()==='OPTIONS')return r.fulfill({headers,status:204})
+  if(path.endsWith('/config'))return r.fulfill({headers,json:{modes}})
+  if(path.endsWith('/slots'))return r.fulfill({headers,json:{slots:[{date:'2030-12-20',start_time:'10:00'}]}})
+  request=r.request().postDataJSON()
+  return r.fulfill({headers,status:201,json:{appointment_type:m.type,modality:m.id,price:m.price,date:'2030-12-20',start_time:'10:00',payment_method:request.payment_method,code:'BBTEST',expires_at:Date.now()/1000+7200}})
+ })
+ await page.goto(origin+'/agendar/')
+ await page.fill('#cpf','52998224725');await page.click('#next')
+ await page.locator('#modes button').nth(i).click();await page.click('.slot')
+ if(i%2)await page.check('[value=card]')
+ await page.click('#reserve');await page.waitForSelector('#contact')
+ assert.equal(request.appointment_type,m.type);assert.equal(request.modality,m.id);assert.equal(request.expected_price,m.price)
+ assert.equal(request.payment_method,i%2?'card':'pix')
+ assert.ok(!(await page.getAttribute('#contact','href')).includes('52998224725'))
+ assert.equal(await page.locator('#copy-pix').count(),0)
+ assert.deepEqual(errors,[]);await page.close()
+}
+}finally{await b.close()}

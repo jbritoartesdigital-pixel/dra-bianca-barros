@@ -1,0 +1,16 @@
+name: Testar reservas sem publicação
+on:
+  push:
+    branches: [agendamento-publico]
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --no-save --ignore-scripts playwright@1.58.2
+      - run: node tests/reservas.mjs
