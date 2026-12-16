@@ -5,7 +5,7 @@ const b=await chromium.launch({channel:'chrome'})
 const modes=['first','followup'].flatMap((type,i)=>['online','in_person'].map((id,k)=>({type,id,price:300-100*i+50*k})))
 try{
 for(const [i,m] of modes.entries()){
- const page=await b.newPage({viewport:{width:[320,390,430,1280][i],height:844}})
+ const page=await b.newPage({viewport:{width:[320,390,430,1280][i],height:i===0?640:760}})
  page.setDefaultTimeout(6000)
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
@@ -29,8 +29,9 @@ for(const [i,m] of modes.entries()){
  await page.goto(origin+'/agendar/')
  await page.fill('#cpf','52998224725');await page.click('#next')
  await page.locator('#types button').nth(Math.floor(i/2)).click();assert.equal(await page.locator('[data-step]:visible').count(),1);await page.locator('#modes button').nth(i%2).click();await page.locator('#dates button').first().click();await page.click('.slot');assert.equal(await page.locator('[data-step]:visible').count(),1)
+ if(i<3){const pos=await page.locator('#reserve').boundingBox();assert.ok(pos&&pos.y+pos.height<=page.viewportSize().height,'CTA must be visible without scrolling');assert.ok(pos.height>=44);assert.equal(await page.evaluate(()=>document.body.classList.contains('compact-review')),true)}
  if(i%2)await page.check('[value=card]')
- await page.click('#reserve');await page.waitForSelector('#contact')
+ await page.click('#reserve');await page.waitForSelector('#contact');assert.equal(await page.evaluate(()=>document.body.classList.contains('compact-review')),false)
  assert.equal(request.appointment_type,m.type);assert.equal(request.modality,m.id);assert.equal(request.expected_price,m.price)
  assert.equal(request.payment_method,i%2?'card':'pix')
  assert.ok(!(await page.getAttribute('#contact','href')).includes('52998224725'))
