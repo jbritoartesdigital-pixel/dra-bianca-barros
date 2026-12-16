@@ -10,7 +10,7 @@ for(const [i,m] of modes.entries()){
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  const origin='https://drabiancabarros.pages.dev'
- let request,approved=true
+ let request,approved=true,method
  await page.route('**/*',async r=>{
   const u=new URL(r.request().url()),path=u.pathname
   if(u.origin===origin){
@@ -22,8 +22,8 @@ for(const [i,m] of modes.entries()){
   if(r.request().method()==='OPTIONS')return r.fulfill({headers,status:204})
   if(path.endsWith('/config'))return r.fulfill({headers,json:{modes}})
   if(path.endsWith('/slots'))return r.fulfill({headers,json:{slots:[{date:'2030-12-20',start_time:'10:00'}]}})
-  if(path.endsWith('/status'))return r.fulfill({headers,json:{status:'reserved',expires_at:Date.now()/1000+7200,payment_ready:approved,...(approved&&i%2===0?{pix:'TEST-PIX',pix_key:'teste@example.com',pix_holder:'Teste',price:m.price}:{})}})
-  request=r.request().postDataJSON()
+  if(path.endsWith('/status')||path.endsWith('/payment')){if(path.endsWith('/payment'))method=r.request().postDataJSON().payment_method;return r.fulfill({headers,json:{status:'reserved',expires_at:Date.now()/1000+7200,payment_ready:approved,payment_method:method,...(approved&&method==='pix'?{pix:'TEST-PIX',pix_key:'teste@example.com',pix_holder:'Teste',price:m.price}:{})}})}
+  request=r.request().postDataJSON();method=request.payment_method
   return r.fulfill({headers,status:201,json:{appointment_type:m.type,modality:m.id,price:m.price,date:'2030-12-20',start_time:'10:00',payment_method:request.payment_method,code:'BBTEST',token:'test-token',expires_at:Date.now()/1000+7200}})
  })
  await page.goto(origin+'/agendar/')
@@ -35,6 +35,7 @@ for(const [i,m] of modes.entries()){
  assert.equal(request.payment_method,i%2?'card':'pix')
  assert.ok(!(await page.getAttribute('#contact','href')).includes('52998224725'))
  if(i%2===0){await page.locator('#copy-pix').waitFor();assert.ok(await page.locator('#copy-key').isVisible())}else{await page.getByText('Solicite seu link de pagamento',{exact:false}).waitFor();assert.equal(await page.locator('#copy-key').isVisible(),false)}
+ if(i===0){await page.click('#switch-payment');await page.click('#choose-card');await page.getByText('Solicite seu link de pagamento',{exact:false}).waitFor();assert.equal(await page.locator('#copy-pix').isVisible(),false);assert.match(decodeURIComponent(await page.getAttribute('#contact','href')),/Cartão de crédito/);await page.click('#switch-payment');await page.click('#choose-pix');await page.locator('#copy-pix').waitFor();assert.match(decodeURIComponent(await page.getAttribute('#contact','href')),/Pagamento: Pix/)}
  assert.deepEqual(errors,[]);await page.close()
 }
 }finally{await b.close()}
