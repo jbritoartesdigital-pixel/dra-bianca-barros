@@ -4,9 +4,6 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - 'public/**'
-      - '.github/workflows/publicar.yml'
 
 permissions:
   contents: read
@@ -17,24 +14,21 @@ concurrency:
 
 jobs:
   publicar:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' && github.event.head_commit.message == 'release: dra-bianca-barros'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      WRANGLER_SEND_METRICS: "false"
     steps:
       - name: Baixar arquivos do GitHub
         uses: actions/checkout@v6
 
-      - name: Verificar arquivos e credenciais
+      - name: Verificar arquivos
         run: |
           test -s public/index.html
           grep -q '5561998853191' public/index.html
           grep -q 'drabiancapbarros' public/index.html
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Configure CLOUDFLARE_API_TOKEN"; exit 1; }
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Configure CLOUDFLARE_ACCOUNT_ID"; exit 1; }
 
       - name: Preparar Node.js
         uses: actions/setup-node@v6
@@ -45,5 +39,11 @@ jobs:
         run: npm install --prefix "$RUNNER_TEMP/bianca-wrangler" --no-audit --no-fund --save-exact wrangler@4.129.0
 
       - name: Publicar no Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
         run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
           "$RUNNER_TEMP/bianca-wrangler/node_modules/.bin/wrangler" pages deploy public --project-name=drabiancabarros --branch=main
