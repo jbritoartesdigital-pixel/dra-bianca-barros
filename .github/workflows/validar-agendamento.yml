@@ -1,0 +1,18 @@
+name: Validar agendamento público
+on:
+  push:
+    branches: [agendamento-publico]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check public/agendar/app.js
+      - run: test -s public/agendar/index.html && test -s public/agendar/style.css && test -s public/preview-hd.png
